@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pandemic Pulse — Public Health Intelligence</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Google Fonts: Source Serif 4, IBM Plex Sans, IBM Plex Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background-color: #F7F8F6;
+      color: #0B1D33;
+    }
+    h1, h2, h3, .font-serif {
+      font-family: 'Source Serif 4', Georgia, serif;
+    }
+    .font-mono {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    #map {
+      height: 520px;
+      width: 100%;
+      background: #0B1D33;
+      border: 1px solid #CBD5E1;
+      border-radius: 0px;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #FFFFFF !important;
+      color: #0B1D33 !important;
+      border: 1px solid #CBD5E1;
+      border-radius: 2px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+    .leaflet-popup-tip {
+      background: #FFFFFF !important;
+    }
+  </style>
+</head>
+<body class="bg-[#F7F8F6] text-[#0B1D33] min-h-screen flex flex-col antialiased">
+
+  <!-- Header Navigation: Sole dark navy structural element on the page -->
+  <header class="bg-[#0B1D33] text-[#F7F8F6] sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+      
+      <!-- Brand -->
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="switchTab('home')">
+        <div class="w-6 h-6 bg-[#3D5A73]/30 flex items-center justify-center rounded-sm">
+          <i data-lucide="activity" class="w-3.5 h-3.5 text-[#F7F8F6]"></i>
+        </div>
+        <div>
+          <span class="font-serif text-lg font-bold text-[#F7F8F6]">
+            Pandemic Pulse
+          </span>
+        </div>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="hidden md:flex items-center space-x-1">
+        <button id="nav-home" onclick="switchTab('home')" class="nav-btn px-3 py-1.5 rounded-sm text-xs font-medium transition-colors bg-[#3D5A73]/40 text-[#F7F8F6] flex items-center gap-1.5">
+          <i data-lucide="globe" class="w-3.5 h-3.5"></i> Overview
+        </button>
+        <button id="nav-country" onclick="switchTab('country')" class="nav-btn px-3 py-1.5 rounded-sm text-xs font-normal transition-colors text-[#F7F8F6]/70 hover:text-[#F7F8F6] hover:bg-[#3D5A73]/20 flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i> Country Analysis
+        </button>
+        <button id="nav-trends" onclick="switchTab('trends')" class="nav-btn px-3 py-1.5 rounded-sm text-xs font-normal transition-colors text-[#F7F8F6]/70 hover:text-[#F7F8F6] hover:bg-[#3D5A73]/20 flex items-center gap-1.5">
+          <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Trend Analysis
+        </button>
+        <button id="nav-predictions" onclick="switchTab('predictions')" class="nav-btn px-3 py-1.5 rounded-sm text-xs font-normal transition-colors text-[#F7F8F6]/70 hover:text-[#F7F8F6] hover:bg-[#3D5A73]/20 flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Predictions
+        </button>
+        <button id="nav-compare" onclick="switchTab('compare')" class="nav-btn px-3 py-1.5 rounded-sm text-xs font-normal transition-colors text-[#F7F8F6]/70 hover:text-[#F7F8F6] hover:bg-[#3D5A73]/20 flex items-center gap-1.5">
+          <i data-lucide="git-compare" class="w-3.5 h-3.5"></i> Compare
+        </button>
+      </nav>
+
+      <!-- Plain Action Button -->
+      <button onclick="triggerLivePulse()" class="flex items-center space-x-1.5 bg-[#3D5A73]/30 hover:bg-[#3D5A73]/50 text-[#F7F8F6] px-2.5 py-1 text-xs font-normal transition cursor-pointer">
+        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+        <span>Refresh Data</span>
+      </button>
+
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+    
+    <!-- View 1: Home Overview -->
+    <section id="view-home" class="tab-view space-y-10">
+      <div class="border-b border-[#CBD5E1] pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest font-semibold text-[#64748B] block mb-1">
+            GLOBAL SURVEILLANCE
+          </span>
+          <h1 class="font-serif text-3xl sm:text-4xl font-bold text-[#0B1D33] tracking-tight">
+            Global Overview
+          </h1>
+          <p class="text-sm text-[#475569] mt-1 max-w-xl">
+            Real-time public health surveillance monitoring <span class="font-mono font-bold text-[#0B1D33]" id="total-country-count">237</span> nations worldwide.
+          </p>
+        </div>
+
+        <div class="text-xs text-[#64748B] font-mono">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#2E7D5B] mr-1.5 animate-pulse"></span>
+          Live Telemetry Active
+        </div>
+      </div>
+
+      <!-- Clickable Sorting KPI Strip — NO cards, click re-sorts table & map -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 py-1" id="home-kpi-cards">
+        <!-- Injected via JS -->
+      </div>
+
+      <!-- Dominant Asymmetric Centerpiece Map & In-Page Inspection Drawer Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Dominant Map (Cols 1-8) -->
+        <div class="lg:col-span-8 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-serif text-xl font-bold text-[#0B1D33]">
+              Global Risk Map
+            </h2>
+            <span class="text-xs text-[#64748B]">Click country marker to inspect live panel</span>
+          </div>
+          <div id="map" class="relative shadow-sm"></div>
+        </div>
+
+        <!-- Interactive Side Inspection Drawer (Cols 9-12) -->
+        <div class="lg:col-span-4 bg-[#FFFFFF] border border-[#CBD5E1] p-5 space-y-4 shadow-sm" id="inspection-drawer">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+      <!-- Countries Directory Table -->
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#CBD5E1] pb-3">
+          <div>
+            <h2 class="font-serif text-xl font-bold text-[#0B1D33]">
+              Countries
+            </h2>
+            <span class="text-xs text-[#64748B]">Click row to pan map & inspect details</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <input type="text" id="country-search" oninput="filterAndRenderTable()" placeholder="Search country..." class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1 text-xs text-[#0B1D33] focus:outline-none focus:border-[#0B1D33] w-48 sm:w-64" />
+          </div>
+        </div>
+
+        <div class="bg-[#FFFFFF] border border-[#CBD5E1] shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#F1F5F9] text-[#475569] font-medium border-b border-[#CBD5E1] text-xs select-none">
+                <tr>
+                  <th onclick="sortTable('country_name')" class="py-2.5 px-3 cursor-pointer hover:text-[#0B1D33]">Country <span id="sort-icon-country_name"></span></th>
+                  <th onclick="sortTable('risk_score')" class="py-2.5 px-3 cursor-pointer hover:text-[#0B1D33]">Risk level <span id="sort-icon-risk_score"></span></th>
+                  <th onclick="sortTable('confirmed')" class="py-2.5 px-3 cursor-pointer hover:text-[#0B1D33]">Confirmed cases <span id="sort-icon-confirmed"></span></th>
+                  <th onclick="sortTable('deaths')" class="py-2.5 px-3 cursor-pointer hover:text-[#0B1D33]">Deaths <span id="sort-icon-deaths"></span></th>
+                  <th onclick="sortTable('vaccination_pct')" class="py-2.5 px-3 cursor-pointer hover:text-[#0B1D33]">Vaccinated <span id="sort-icon-vaccination_pct"></span></th>
+                  <th class="py-2.5 px-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="countries-table-body" class="divide-y divide-[#E2E8F0]">
+                <!-- Injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 2: Country Deep Dive -->
+    <section id="view-country" class="tab-view hidden space-y-10">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-[#CBD5E1] pb-6">
+        <div>
+          <span class="text-[10px] uppercase tracking-widest font-semibold text-[#64748B] block mb-1">
+            COUNTRY ANALYSIS
+          </span>
+          <h1 class="font-serif text-3xl sm:text-4xl font-bold text-[#0B1D33] tracking-tight" id="country-detail-title">
+            Select Country
+          </h1>
+        </div>
+
+        <!-- Prominent Radial Risk Gauge Arc in Header -->
+        <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-3 flex items-center space-x-4 shadow-sm rounded-sm" id="country-header-gauge">
+          <!-- Injected via JS -->
+        </div>
+
+        <div>
+          <select id="country-selector" onchange="loadCountryDetail(this.value)" class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1.5 text-xs text-[#0B1D33] focus:outline-none w-64">
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 py-1" id="country-metric-cards">
+        <!-- Injected via JS -->
+      </div>
+
+      <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-6 space-y-4 shadow-sm">
+        <h2 class="font-serif text-xl font-bold text-[#0B1D33]">
+          Historical Trajectory
+        </h2>
+        <div class="h-80 w-full relative">
+          <canvas id="countryChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 3: Trend Analysis -->
+    <section id="view-trends" class="tab-view hidden space-y-10">
+      <div class="border-b border-[#CBD5E1] pb-4">
+        <span class="text-[10px] uppercase tracking-widest font-semibold text-[#64748B] block mb-1">
+          LONGITUDINAL DATA
+        </span>
+        <h1 class="font-serif text-3xl font-bold text-[#0B1D33] tracking-tight">
+          Trend Analysis
+        </h1>
+      </div>
+
+      <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs">
+        <div>
+          <label class="text-xs text-[#64748B] block mb-1">Country</label>
+          <select id="trends-country-selector" onchange="loadTrendsData()" class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1 text-[#0B1D33] focus:outline-none w-64">
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-[#64748B] block mb-1">Granularity</label>
+          <select id="trends-granularity" onchange="loadTrendsData()" class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1 text-[#0B1D33] focus:outline-none w-48">
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-5 space-y-3">
+        <h2 class="font-serif text-lg font-bold text-[#0B1D33]" id="trends-title">Time Series</h2>
+        <div class="h-80 w-full relative">
+          <canvas id="trendsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 4: ML Predictions -->
+    <section id="view-predictions" class="tab-view hidden space-y-10">
+      <div class="border-b border-[#CBD5E1] pb-4">
+        <span class="text-[10px] uppercase tracking-widest font-semibold text-[#64748B] block mb-1">
+          FORECASTING MODEL
+        </span>
+        <h1 class="font-serif text-3xl font-bold text-[#0B1D33] tracking-tight">
+          Predictions
+        </h1>
+      </div>
+
+      <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-4 flex items-center justify-between gap-4 text-xs">
+        <div>
+          <label class="text-xs text-[#64748B] block mb-1">Country</label>
+          <select id="predictions-country-selector" onchange="loadPredictionsData()" class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1 text-[#0B1D33] focus:outline-none w-64">
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-[#64748B] block mb-1">Forecast horizon</label>
+          <select id="predictions-horizon" onchange="loadPredictionsData()" class="bg-[#FFFFFF] border border-[#CBD5E1] px-3 py-1 text-[#0B1D33] focus:outline-none w-48">
+            <option value="7">7 days</option>
+            <option value="30">30 days</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-5 space-y-3">
+        <h2 class="font-serif text-lg font-bold text-[#0B1D33]" id="predictions-title">Prophet Forecast</h2>
+        <div class="h-80 w-full relative">
+          <canvas id="predictionsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 5: Compare -->
+    <section id="view-compare" class="tab-view hidden space-y-10">
+      <div class="border-b border-[#CBD5E1] pb-4">
+        <span class="text-[10px] uppercase tracking-widest font-semibold text-[#64748B] block mb-1">
+          BENCHMARKING
+        </span>
+        <h1 class="font-serif text-3xl font-bold text-[#0B1D33] tracking-tight">
+          Compare Countries
+        </h1>
+      </div>
+
+      <div id="compare-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Injected via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Script Logic -->
+  <script>
+    const API_BASE = 'http://127.0.0.1:8000';
+    let globalData = null;
+    let countriesList = [];
+    let map = null;
+    let markersMap = {};
+    let selectedCountryObj = null;
+    let currentSortField = 'confirmed';
+    let currentSortOrder = 'desc';
+
+    let countryChartInstance = null;
+    let trendsChartInstance = null;
+    let predictionsChartInstance = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      await initData();
+      setInterval(async () => {
+        await initData();
+      }, 10000);
+    });
+
+    async function triggerLivePulse() {
+      try {
+        const res = await fetch(`${API_BASE}/simulate-live-pulse`).then(r => r.json());
+        console.log("Data refreshed:", res);
+        await initData();
+      } catch (err) {
+        console.error("Failed to refresh data:", err);
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-btn').forEach(el => {
+        el.className = "nav-btn px-3 py-1.5 rounded-sm text-xs font-normal transition-colors text-[#F7F8F6]/70 hover:text-[#F7F8F6] hover:bg-[#3D5A73]/20 flex items-center gap-1.5";
+      });
+
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      if (activeNav) {
+        activeNav.className = "nav-btn px-3 py-1.5 rounded-sm text-xs font-medium transition-colors bg-[#3D5A73]/40 text-[#F7F8F6] flex items-center gap-1.5";
+      }
+
+      const activeView = document.getElementById(`view-${tabName}`);
+      if (activeView) activeView.classList.remove('hidden');
+
+      if (tabName === 'country') loadCountryDetail(document.getElementById('country-selector').value || 1);
+      if (tabName === 'trends') loadTrendsData();
+      if (tabName === 'predictions') loadPredictionsData();
+      if (tabName === 'compare') loadCompareData();
+    }
+
+    async function initData() {
+      try {
+        const [summaryRes, countriesRes] = await Promise.all([
+          fetch(`${API_BASE}/global-summary`).then(r => r.json()),
+          fetch(`${API_BASE}/countries`).then(r => r.json())
+        ]);
+
+        globalData = summaryRes;
+        countriesList = countriesRes;
+
+        if (globalData.countries.length > 0 && !selectedCountryObj) {
+          selectedCountryObj = globalData.countries[0];
+        }
+
+        renderHomeKPIs();
+        renderMap();
+        renderInspectionDrawer();
+        filterAndRenderTable();
+
+        populateDropdowns();
+      } catch (err) {
+        console.error("Failed to load data", err);
+      }
+    }
+
+    function populateDropdowns() {
+      const selectors = ['country-selector', 'trends-country-selector', 'predictions-country-selector'];
+      selectors.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.children.length > 0) return;
+        el.innerHTML = countriesList.map(c => `<option value="${c.country_id}">${c.country_name}</option>`).join('');
+      });
+    }
+
+    function renderHomeKPIs() {
+      const container = document.getElementById('home-kpi-cards');
+      const criticalCount = (globalData.risk_distribution['Critical'] || 0) + (globalData.risk_distribution['High'] || 0);
+
+      container.innerHTML = `
+        <div onclick="sortTable('confirmed')" class="pr-4 border-r border-[#CBD5E1] cursor-pointer group ${currentSortField === 'confirmed' ? 'border-b-2 border-b-[#0B1D33] pb-1' : ''}">
+          <span class="text-xs text-[#475569] block">Confirmed cases ${currentSortField === 'confirmed' ? (currentSortOrder === 'desc' ? '▼' : '▲') : ''}</span>
+          <p class="text-2xl font-bold font-mono text-[#0B1D33] mt-0.5">${globalData.total_cases.toLocaleString()}</p>
+          <span class="text-[11px] text-[#64748B]">${globalData.countries.length} countries</span>
+        </div>
+        <div onclick="sortTable('deaths')" class="px-4 border-r border-[#CBD5E1] cursor-pointer group ${currentSortField === 'deaths' ? 'border-b-2 border-b-[#8B2635] pb-1' : ''}">
+          <span class="text-xs text-[#475569] block">Deaths ${currentSortField === 'deaths' ? (currentSortOrder === 'desc' ? '▼' : '▲') : ''}</span>
+          <p class="text-2xl font-bold font-mono text-[#8B2635] mt-0.5">${globalData.total_deaths.toLocaleString()}</p>
+          <span class="text-[11px] text-[#64748B]">CFR: <span class="font-mono">${globalData.global_mortality_rate}%</span></span>
+        </div>
+        <div onclick="sortTable('vaccination_pct')" class="px-4 border-r border-[#CBD5E1] cursor-pointer group ${currentSortField === 'vaccination_pct' ? 'border-b-2 border-b-[#2E7D5B] pb-1' : ''}">
+          <span class="text-xs text-[#475569] block">Vaccinated ${currentSortField === 'vaccination_pct' ? (currentSortOrder === 'desc' ? '▼' : '▲') : ''}</span>
+          <p class="text-2xl font-bold font-mono text-[#2E7D5B] mt-0.5">${globalData.global_vaccination_pct}%</p>
+          <span class="text-[11px] font-mono text-[#64748B]">${globalData.total_vaccinated.toLocaleString()} doses</span>
+        </div>
+        <div onclick="sortTable('risk_score')" class="px-4 border-r border-[#CBD5E1] cursor-pointer group ${currentSortField === 'risk_score' ? 'border-b-2 border-b-[#B5541F] pb-1' : ''}">
+          <span class="text-xs text-[#475569] block">Critical risk ${currentSortField === 'risk_score' ? (currentSortOrder === 'desc' ? '▼' : '▲') : ''}</span>
+          <p class="text-2xl font-bold font-mono text-[#B5541F] mt-0.5">${criticalCount}</p>
+          <span class="text-[11px] text-[#64748B]">${globalData.risk_distribution['Critical'] || 0} critical</span>
+        </div>
+        <div class="pl-4">
+          <span class="text-xs text-[#475569] block">Population</span>
+          <p class="text-2xl font-bold font-mono text-[#0B1D33] mt-0.5">${(globalData.total_population / 1e9).toFixed(2)}B</p>
+          <span class="text-[11px] text-[#64748B]">Monitored sample</span>
+        </div>
+      `;
+    }
+
+    function renderMap() {
+      if (map) return;
+      map = L.map('map', {
+        minZoom: 2.5,
+        maxBounds: [[-90, -180], [90, 180]],
+        maxBoundsViscosity: 1.0
+      }).setView([20, 10], 2.5);
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; CartoDB Dark Matter',
+        noWrap: true,
+        bounds: [[-90, -180], [90, 180]]
+      }).addTo(map);
+
+      globalData.countries.forEach(c => {
+        const lat = c.latitude || 0;
+        const lng = c.longitude || 0;
+        if (lat === 0 && lng === 0) return;
+
+        const color = c.risk_score === 'Critical' ? '#8B2635' : (c.risk_score === 'High' ? '#B5541F' : (c.risk_score === 'Medium' ? '#C9A227' : '#2E7D5B'));
+
+        const marker = L.circleMarker([lat, lng], {
+          color: color,
+          fillColor: color,
+          fillOpacity: 0.8,
+          radius: c.risk_score === 'Critical' ? 9 : (c.risk_score === 'High' ? 7 : 5)
+        }).addTo(map).bindPopup(`
+          <div style="font-family: sans-serif;">
+            <b style="color:#0B1D33;">${c.country_name}</b><br/>
+            <span>Risk level: <b>${c.risk_score}</b></span><br/>
+            <span>Confirmed cases: <b class="font-mono">${c.confirmed.toLocaleString()}</b></span><br/>
+            <span>Deaths: <b class="font-mono" style="color:#8B2635;">${c.deaths.toLocaleString()}</b></span><br/>
+            <button onclick="viewCountryFromTable(${c.country_id})" style="margin-top:6px; background:#0B1D33; color:#fff; padding:3px 8px; border:none; border-radius:2px; cursor:pointer;">Inspect Deep-Dive &rarr;</button>
+          </div>
+        `);
+
+        marker.on('click', () => {
+          selectCountry(c);
+        });
+
+        markersMap[c.country_id] = marker;
+      });
+    }
+
+    function selectCountry(c) {
+      selectedCountryObj = c;
+      renderInspectionDrawer();
+      filterAndRenderTable();
+
+      if (map && c.latitude && c.longitude) {
+        map.flyTo([c.latitude, c.longitude], 4, { duration: 1.2 });
+      }
+    }
+
+    function renderInspectionDrawer() {
+      const drawer = document.getElementById('inspection-drawer');
+      if (!selectedCountryObj) return;
+
+      const c = selectedCountryObj;
+      const riskColor = c.risk_score === 'Critical' ? '#8B2635' : (c.risk_score === 'High' ? '#B5541F' : (c.risk_score === 'Medium' ? '#C9A227' : '#2E7D5B'));
+
+      drawer.innerHTML = `
+        <div class="flex items-start justify-between border-b border-[#E2E8F0] pb-3">
+          <div>
+            <span class="text-[10px] uppercase font-mono text-[#64748B] tracking-wider block">Selected Jurisdiction</span>
+            <h3 class="font-serif font-bold text-2xl text-[#0B1D33]">${c.country_name}</h3>
+          </div>
+          <span class="px-2 py-0.5 text-xs font-bold border rounded-sm text-white" style="background-color: ${riskColor};">
+            ${c.risk_score} Risk
+          </span>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div class="p-3 bg-[#F8FAFC] border border-[#E2E8F0] space-y-0.5">
+            <span class="text-[#64748B] block">Confirmed cases</span>
+            <p class="text-xl font-bold font-mono text-[#0B1D33]">${c.confirmed.toLocaleString()}</p>
+          </div>
+
+          <div class="p-3 bg-[#F8FAFC] border border-[#E2E8F0] space-y-0.5">
+            <span class="text-[#64748B] block">Mortality</span>
+            <p class="text-xl font-bold font-mono text-[#8B2635]">${c.deaths.toLocaleString()}</p>
+          </div>
+
+          <div class="p-3 bg-[#F8FAFC] border border-[#E2E8F0] space-y-0.5">
+            <span class="text-[#64748B] block">Vaccination coverage</span>
+            <p class="text-xl font-bold font-mono text-[#2E7D5B]">${c.vaccination_pct}%</p>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button onclick="viewCountryFromTable(${c.country_id})" class="w-full py-2 bg-[#0B1D33] text-white text-xs font-medium hover:bg-[#0B1D33]/90 transition flex items-center justify-center space-x-2">
+            <span>Open Full Deep-Dive Analysis</span>
+            <span>&rarr;</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function sortTable(field) {
+      if (currentSortField === field) {
+        currentSortOrder = currentSortOrder === 'asc' ? 'desc' : 'asc';
+      } else {
+        currentSortField = field;
+        currentSortOrder = 'desc';
+      }
+      renderHomeKPIs();
+      filterAndRenderTable();
+    }
+
+    function filterAndRenderTable() {
+      const query = (document.getElementById('country-search')?.value || '').toLowerCase();
+      const riskRank = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+
+      let list = globalData.countries.filter(c => c.country_name.toLowerCase().includes(query));
+
+      list.sort((a, b) => {
+        let valA = a[currentSortField];
+        let valB = b[currentSortField];
+
+        if (currentSortField === 'risk_score') {
+          valA = riskRank[a.risk_score] || 0;
+          valB = riskRank[b.risk_score] || 0;
+        }
+
+        if (valA < valB) return currentSortOrder === 'asc' ? -1 : 1;
+        if (valA > valB) return currentSortOrder === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      const tbody = document.getElementById('countries-table-body');
+      tbody.innerHTML = list.slice(0, 15).map(c => {
+        const isSelected = selectedCountryObj && selectedCountryObj.country_id === c.country_id;
+        const badgeColor = c.risk_score === 'Critical' ? 'bg-[#8B2635]/10 text-[#8B2635] border-[#8B2635]/30' :
+          (c.risk_score === 'High' ? 'bg-[#B5541F]/10 text-[#B5541F] border-[#B5541F]/30' : (c.risk_score === 'Medium' ? 'bg-[#C9A227]/10 text-[#C9A227] border-[#C9A227]/30' : 'bg-[#2E7D5B]/10 text-[#2E7D5B] border-[#2E7D5B]/30'));
+        
+        return `
+          <tr class="cursor-pointer transition-colors ${isSelected ? 'bg-[#3D5A73]/15 font-semibold' : 'hover:bg-[#F8FAFC]'}" onclick="selectCountryFromTable(${c.country_id})">
+            <td class="py-2.5 px-3 font-serif font-bold text-[#0B1D33]">${c.country_name}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 text-[10px] font-bold border rounded-sm ${badgeColor}">${c.risk_score}</span></td>
+            <td class="py-2.5 px-3 font-mono text-[#0B1D33]">${c.confirmed.toLocaleString()}</td>
+            <td class="py-2.5 px-3 font-mono text-[#8B2635]">${c.deaths.toLocaleString()}</td>
+            <td class="py-2.5 px-3 font-mono text-[#2E7D5B]">${c.vaccination_pct}%</td>
+            <td class="py-2.5 px-3 text-right text-[#64748B] hover:text-[#0B1D33]">&rarr;</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selectCountryFromTable(id) {
+      const c = globalData.countries.find(item => item.country_id === id);
+      if (c) selectCountry(c);
+    }
+
+    function viewCountryFromTable(id) {
+      document.getElementById('country-selector').value = id;
+      switchTab('country');
+    }
+
+    async function loadCountryDetail(id) {
+      const [detail, timeline] = await Promise.all([
+        fetch(`${API_BASE}/country/${id}`).then(r => r.json()),
+        fetch(`${API_BASE}/timeline?country_id=${id}&granularity=daily`).then(r => r.json())
+      ]);
+
+      document.getElementById('country-detail-title').innerText = detail.country_name;
+
+      const riskScore = detail.risk_classification?.risk_score || 'Low';
+      const riskColor = riskScore === 'Critical' ? '#8B2635' : (riskScore === 'High' ? '#B5541F' : (riskScore === 'Medium' ? '#C9A227' : '#2E7D5B'));
+      const riskPercent = riskScore === 'Critical' ? 95 : (riskScore === 'High' ? 75 : (riskScore === 'Medium' ? 45 : 18));
+
+      const gaugeContainer = document.getElementById('country-header-gauge');
+      gaugeContainer.innerHTML = `
+        <div class="relative w-16 h-16 flex items-center justify-center">
+          <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+            <path class="text-[#E2E8F0]" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+            <path stroke-width="3.5" stroke-dasharray="${riskPercent}, 100" stroke="${riskColor}" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+          </svg>
+          <span class="absolute font-mono text-xs font-bold" style="color: ${riskColor};">${riskPercent}%</span>
+        </div>
+        <div>
+          <span class="text-[10px] uppercase font-mono text-[#64748B] block">Epidemic Risk Severity</span>
+          <span class="font-serif text-lg font-bold" style="color: ${riskColor};">${riskScore} Severity</span>
+        </div>
+      `;
+
+      const container = document.getElementById('country-metric-cards');
+      container.innerHTML = `
+        <div class="pr-4 border-r border-[#CBD5E1]"><span class="text-xs text-[#475569] block">Population</span><p class="text-2xl font-bold font-mono text-[#0B1D33] mt-0.5">${(detail.population / 1e6).toFixed(2)}M</p></div>
+        <div class="px-4 border-r border-[#CBD5E1]"><span class="text-xs text-[#475569] block">Confirmed cases</span><p class="text-2xl font-bold font-mono text-[#0B1D33] mt-0.5">${detail.metrics.confirmed.toLocaleString()}</p></div>
+        <div class="px-4 border-r border-[#CBD5E1]"><span class="text-xs text-[#475569] block">Deaths</span><p class="text-2xl font-bold font-mono text-[#8B2635] mt-0.5">${detail.metrics.deaths.toLocaleString()}</p></div>
+        <div class="px-4 border-r border-[#CBD5E1]"><span class="text-xs text-[#475569] block">Vaccinated</span><p class="text-2xl font-bold font-mono text-[#2E7D5B] mt-0.5">${detail.metrics.vaccination_pct}%</p></div>
+        <div class="pl-4"><span class="text-xs text-[#475569] block">Risk level</span><p class="text-2xl font-bold font-serif mt-0.5" style="color:${riskColor}">${detail.risk_classification.risk_score}</p></div>
+      `;
+
+      renderLineChart('countryChart', timeline.slice(-60).map(t => t.date), timeline.slice(-60).map(t => t.confirmed), 'Confirmed Cases', '#0B1D33', countryChartInstance, instance => countryChartInstance = instance);
+    }
+
+    async function loadTrendsData() {
+      const id = document.getElementById('trends-country-selector').value || 1;
+      const gran = document.getElementById('trends-granularity').value || 'daily';
+
+      const timeline = await fetch(`${API_BASE}/timeline?country_id=${id}&granularity=${gran}`).then(r => r.json());
+      renderLineChart('trendsChart', timeline.slice(-60).map(t => t.date), timeline.slice(-60).map(t => t.cases_rolling_7d), '7-Day Rolling Average Cases', '#0B1D33', trendsChartInstance, instance => trendsChartInstance = instance);
+    }
+
+    async function loadPredictionsData() {
+      const id = document.getElementById('predictions-country-selector').value || 1;
+      const horizon = document.getElementById('predictions-horizon').value || 7;
+
+      const preds = await fetch(`${API_BASE}/predictions?country_id=${id}&horizon=${horizon}`).then(r => r.json());
+
+      const dates = preds.map(p => p.date);
+      const predicted = preds.map(p => p.predicted_cases);
+
+      renderLineChart('predictionsChart', dates, predicted, 'Prophet Forecast Cases', '#8B2635', predictionsChartInstance, instance => predictionsChartInstance = instance);
+    }
+
+    async function loadCompareData() {
+      const details = await fetch(`${API_BASE}/compare?country_ids=1,2,3,4`).then(r => r.json());
+      const container = document.getElementById('compare-grid');
+      container.innerHTML = details.map(d => `
+        <div class="bg-[#FFFFFF] border border-[#CBD5E1] p-4 space-y-3 text-xs shadow-sm">
+          <h3 class="font-serif font-bold text-lg text-[#0B1D33] border-b border-[#E2E8F0] pb-2">${d.country_name}</h3>
+          <div class="space-y-1.5">
+            <div class="flex justify-between p-2 bg-[#F8FAFC]"><span class="text-[#64748B]">Confirmed cases</span><b class="font-mono text-[#0B1D33]">${d.metrics.confirmed.toLocaleString()}</b></div>
+            <div class="flex justify-between p-2 bg-[#F8FAFC]"><span class="text-[#64748B]">Deaths</span><b class="font-mono text-[#8B2635]">${d.metrics.deaths.toLocaleString()}</b></div>
+            <div class="flex justify-between p-2 bg-[#F8FAFC]"><span class="text-[#64748B]">Vaccinated</span><b class="font-mono text-[#2E7D5B]">${d.metrics.vaccination_pct}%</b></div>
+            <div class="flex justify-between p-2 bg-[#F8FAFC]"><span class="text-[#64748B]">Beds / 1k</span><b class="font-mono text-[#0B1D33]">${d.hospital.hospital_beds}</b></div>
+            <div class="flex justify-between p-2 bg-[#F8FAFC]"><span class="text-[#64748B]">Risk level</span><b class="text-[#C9A227]">${d.risk_classification.risk_score}</b></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderLineChart(canvasId, labels, data, label, color, existingInstance, setInstance) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      if (existingInstance) existingInstance.destroy();
+
+      const newChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: label,
+            data: data,
+            borderColor: color,
+            backgroundColor: color + '15',
+            fill: true,
+            tension: 0.2,
+            borderWidth: 2,
+            pointRadius: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#0B1D33', font: { family: 'IBM Plex Sans', size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#64748B', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#F1F5F9' } },
+            y: { ticks: { color: '#64748B', font: { family: 'IBM Plex Mono', size: 10 } }, grid: { color: '#F1F5F9' } }
+          }
+        }
+      });
+      setInstance(newChart);
+    }
+  </script>
+</body>
+</html>
